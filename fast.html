@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FerroTLS performance report: handshakes and bulk throughput compared with rustls and OpenSSL, with method and limits.">
+  <meta name="theme-color" content="#354d78">
+  <title>Performance report — FerroTLS</title>
+  <link rel="icon" href="assets/ferrotls-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Main">
+  <div class="nav-inner">
+    <a class="nav-brand" href="index.html"><img src="assets/ferrotls-mark.svg" alt=""><span>Ferro<span class="brand-accent" style="color:#1f8f5f">TLS</span></span></a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <ul class="nav-links" id="nav-links"><li><a href="safe.html">Safe</a></li><li><a href="fast.html" aria-current="page">Fast</a></li><li><a href="flexible.html">Flexible</a></li><li><a href="docs.html">Docs</a></li><li><a href="status.html">Status</a></li><li><a class="nav-cta" href="https://github.com/FerroTLS/FerroTLS">GitHub</a></li></ul>
+  </div>
+</nav>
+<header class="page-hero"><div class="page-hero-inner">
+  <span class="section-label">PERFORMANCE</span>
+  <h1>Performance report.</h1>
+  <p>Measured, compared and not flattering. FerroTLS against rustls and OpenSSL on the same machine, with the method and the limits written next to the numbers.</p>
+</div></header>
+<main id="main">
+<section class="prose"><div class="prose-inner">
+
+<h2>Headline numbers</h2>
+<p>These are FerroTLS 0.1.0-alpha.1 against rustls 0.23.49 and OpenSSL 3.0.13, TLS 1.3 with <code>TLS_AES_128_GCM_SHA256</code>, X25519 and an ECDSA P-256
+certificate, on one thread of one machine, measured on 2026-12-26. Each card shows FerroTLS's own number and how the other two compare.</p>
+<div class="perf-cards"><div class="perf-card"><div class="big">1,541</div><div class="unit">full handshakes / second</div><div class="unit">server side, per core</div><p class="vs first">rustls is <b>6.0×</b> faster</p><p class="vs">OpenSSL is <b>3.1×</b> faster</p></div><div class="perf-card"><div class="big">4,986</div><div class="unit">resumed handshakes / second</div><div class="unit">server side, per core</div><p class="vs first">rustls is <b>2.3×</b> faster</p><p class="vs">OpenSSL is about the same (1.01×)</p></div><div class="perf-card"><div class="big">690</div><div class="unit">MB / second sent</div><div class="unit">bulk, 16 KiB records, per core</div><p class="vs first">rustls is <b>8.7×</b> faster</p><p class="vs">OpenSSL is <b>9.0×</b> faster</p></div><div class="perf-card"><div class="big">626</div><div class="unit">MB / second received</div><div class="unit">bulk, 16 KiB records, per core</div><p class="vs first">rustls is <b>8.8×</b> faster</p><p class="vs">OpenSSL is <b>8.4×</b> faster</p></div></div>
+<div class="callout warn"><strong>The honest reading</strong>
+<p>FerroTLS is the <b>slowest</b> of the three in almost every row. The gap is small for resumed handshakes against OpenSSL, about 3× for full server handshakes against OpenSSL,
+and roughly 9× for bulk AES-128-GCM against both. FerroTLS is a new library with no assembly and no C code; at alpha.1 the work went into correctness and
+checking, not speed. This page exists so that you can see the cost before you choose it.</p></div>
+
+<h2>What was measured</h2>
+<p>The method follows the one used by <a href="https://rustls.dev/perf/">rustls.dev/perf</a>: full handshakes, resumed handshakes and bulk transfer, per core, with the
+library's own cost separated from the kernel and the network. Nothing here uses sockets. Client and server run in one process and exchange bytes through memory, and the time spent
+inside each side's calls is added up separately, so “server side” is what one core would spend serving that many handshakes.</p>
+<ul>
+<li><b>Full handshake</b>: a new connection, certificate chain verified and host name checked by the client, no resumption.</li>
+<li><b>Resumed handshake</b>: TLS 1.3 ticket resumption (the library checks that every counted handshake really was a resumption; a run that is not resumed stops the program). All three libraries still do a fresh key exchange.</li>
+<li><b>Bulk</b>: 256 MiB sent in 16 KiB writes after the handshake; send time is the sender's encryption, receive time is the receiver's decryption.</li>
+<li>Seven runs of 1.5 s each for handshakes; the figure is the median and the range in brackets is the slowest to fastest run.</li>
+</ul>
+
+<h2>AES-128-GCM results</h2>
+<div class="metric-title">Full handshakes per second, server side</div><div class="bars"><div class="bar-row"><span>FerroTLS</span><div class="bar-track"><div class="bar-fill ferro" style="width:16.7%"></div></div><span class="bar-val">1,541 /s <small>(1,440–1,568)</small></span></div><div class="bar-row"><span>rustls</span><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><span class="bar-val">9,226 /s <small>(8,697–9,282)</small></span></div><div class="bar-row"><span>OpenSSL</span><div class="bar-track"><div class="bar-fill" style="width:52.3%"></div></div><span class="bar-val">4,830 /s <small>(4,562–4,996)</small></span></div></div><div class="metric-title">Full handshakes per second, client side</div><div class="bars"><div class="bar-row"><span>FerroTLS</span><div class="bar-track"><div class="bar-fill ferro" style="width:24.6%"></div></div><span class="bar-val">1,268 /s <small>(1,211–1,287)</small></span></div><div class="bar-row"><span>rustls</span><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><span class="bar-val">5,160 /s <small>(4,916–5,182)</small></span></div><div class="bar-row"><span>OpenSSL</span><div class="bar-track"><div class="bar-fill" style="width:38.2%"></div></div><span class="bar-val">1,969 /s <small>(1,859–2,044)</small></span></div></div><div class="metric-title">Resumed handshakes per second, server side</div><div class="bars"><div class="bar-row"><span>FerroTLS</span><div class="bar-track"><div class="bar-fill ferro" style="width:44.4%"></div></div><span class="bar-val">4,986 /s <small>(4,469–5,104)</small></span></div><div class="bar-row"><span>rustls</span><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><span class="bar-val">11,239 /s <small>(11,062–11,407)</small></span></div><div class="bar-row"><span>OpenSSL</span><div class="bar-track"><div class="bar-fill" style="width:44.9%"></div></div><span class="bar-val">5,045 /s <small>(3,349–5,255)</small></span></div></div><div class="metric-title">Resumed handshakes per second, client side</div><div class="bars"><div class="bar-row"><span>FerroTLS</span><div class="bar-track"><div class="bar-fill ferro" style="width:45.8%"></div></div><span class="bar-val">8,454 /s <small>(7,607–8,649)</small></span></div><div class="bar-row"><span>rustls</span><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><span class="bar-val">18,445 /s <small>(18,174–18,768)</small></span></div><div class="bar-row"><span>OpenSSL</span><div class="bar-track"><div class="bar-fill" style="width:29.3%"></div></div><span class="bar-val">5,404 /s <small>(3,606–5,625)</small></span></div></div><div class="metric-title">Bulk data sent (encrypt), MB per second</div><div class="bars"><div class="bar-row"><span>FerroTLS</span><div class="bar-track"><div class="bar-fill ferro" style="width:11.1%"></div></div><span class="bar-val">690 MB/s <small>(651–703)</small></span></div><div class="bar-row"><span>rustls</span><div class="bar-track"><div class="bar-fill" style="width:97.0%"></div></div><span class="bar-val">6,024 MB/s <small>(5,847–6,131)</small></span></div><div class="bar-row"><span>OpenSSL</span><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><span class="bar-val">6,209 MB/s <small>(6,120–6,427)</small></span></div></div><div class="metric-title">Bulk data received (decrypt), MB per second</div><div class="bars"><div class="bar-row"><span>FerroTLS</span><div class="bar-track"><div class="bar-fill ferro" style="width:11.3%"></div></div><span class="bar-val">626 MB/s <small>(592–637)</small></span></div><div class="bar-row"><span>rustls</span><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><span class="bar-val">5,515 MB/s <small>(5,389–5,606)</small></span></div><div class="bar-row"><span>OpenSSL</span><div class="bar-track"><div class="bar-fill" style="width:94.9%"></div></div><span class="bar-val">5,234 MB/s <small>(5,165–5,503)</small></span></div></div>
+
+<h2>ChaCha20-Poly1305 results</h2>
+<p>Same method, <code>TLS_CHACHA20_POLY1305_SHA256</code> negotiated. Handshake numbers are close to the AES rows, because handshake cost is dominated by the key exchange and the signature.</p>
+<div class="perf-cards"><div class="perf-card"><div class="big">1,600</div><div class="unit">full handshakes / second</div><div class="unit">server side, per core</div><p class="vs first">rustls is <b>5.7×</b> faster</p><p class="vs">OpenSSL is <b>2.9×</b> faster</p></div><div class="perf-card"><div class="big">5,734</div><div class="unit">resumed handshakes / second</div><div class="unit">server side, per core</div><p class="vs first">rustls is <b>2.0×</b> faster</p><p class="vs">OpenSSL is <b>1.2×</b> slower</p></div><div class="perf-card"><div class="big">642</div><div class="unit">MB / second sent</div><div class="unit">bulk, 16 KiB records, per core</div><p class="vs first">rustls is <b>2.6×</b> faster</p><p class="vs">OpenSSL is <b>3.6×</b> faster</p></div><div class="perf-card"><div class="big">577</div><div class="unit">MB / second received</div><div class="unit">bulk, 16 KiB records, per core</div><p class="vs first">rustls is <b>2.8×</b> faster</p><p class="vs">OpenSSL is <b>3.8×</b> faster</p></div></div>
+<div class="metric-title">Full handshakes per second, server side</div><div class="bars"><div class="bar-row"><span>FerroTLS</span><div class="bar-track"><div class="bar-fill ferro" style="width:17.4%"></div></div><span class="bar-val">1,600 /s <small>(1,273–1,637)</small></span></div><div class="bar-row"><span>rustls</span><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><span class="bar-val">9,177 /s <small>(8,946–9,288)</small></span></div><div class="bar-row"><span>OpenSSL</span><div class="bar-track"><div class="bar-fill" style="width:50.6%"></div></div><span class="bar-val">4,641 /s <small>(3,182–4,767)</small></span></div></div><div class="metric-title">Full handshakes per second, client side</div><div class="bars"><div class="bar-row"><span>FerroTLS</span><div class="bar-track"><div class="bar-fill ferro" style="width:25.3%"></div></div><span class="bar-val">1,300 /s <small>(1,052–1,329)</small></span></div><div class="bar-row"><span>rustls</span><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><span class="bar-val">5,132 /s <small>(5,035–5,181)</small></span></div><div class="bar-row"><span>OpenSSL</span><div class="bar-track"><div class="bar-fill" style="width:37.5%"></div></div><span class="bar-val">1,922 /s <small>(1,317–1,978)</small></span></div></div><div class="metric-title">Resumed handshakes per second, server side</div><div class="bars"><div class="bar-row"><span>FerroTLS</span><div class="bar-track"><div class="bar-fill ferro" style="width:51.1%"></div></div><span class="bar-val">5,734 /s <small>(5,466–5,825)</small></span></div><div class="bar-row"><span>rustls</span><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><span class="bar-val">11,224 /s <small>(10,853–11,440)</small></span></div><div class="bar-row"><span>OpenSSL</span><div class="bar-track"><div class="bar-fill" style="width:44.3%"></div></div><span class="bar-val">4,972 /s <small>(3,115–5,080)</small></span></div></div><div class="metric-title">Resumed handshakes per second, client side</div><div class="bars"><div class="bar-row"><span>FerroTLS</span><div class="bar-track"><div class="bar-fill ferro" style="width:54.8%"></div></div><span class="bar-val">10,145 /s <small>(9,683–10,323)</small></span></div><div class="bar-row"><span>rustls</span><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><span class="bar-val">18,520 /s <small>(17,858–18,804)</small></span></div><div class="bar-row"><span>OpenSSL</span><div class="bar-track"><div class="bar-fill" style="width:28.9%"></div></div><span class="bar-val">5,348 /s <small>(3,384–5,460)</small></span></div></div><div class="metric-title">Bulk data sent (encrypt), MB per second</div><div class="bars"><div class="bar-row"><span>FerroTLS</span><div class="bar-track"><div class="bar-fill ferro" style="width:27.9%"></div></div><span class="bar-val">642 MB/s <small>(635–647)</small></span></div><div class="bar-row"><span>rustls</span><div class="bar-track"><div class="bar-fill" style="width:73.8%"></div></div><span class="bar-val">1,698 MB/s <small>(1,669–1,720)</small></span></div><div class="bar-row"><span>OpenSSL</span><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><span class="bar-val">2,302 MB/s <small>(1,580–2,330)</small></span></div></div><div class="metric-title">Bulk data received (decrypt), MB per second</div><div class="bars"><div class="bar-row"><span>FerroTLS</span><div class="bar-track"><div class="bar-fill ferro" style="width:26.4%"></div></div><span class="bar-val">577 MB/s <small>(568–579)</small></span></div><div class="bar-row"><span>rustls</span><div class="bar-track"><div class="bar-fill" style="width:75.0%"></div></div><span class="bar-val">1,638 MB/s <small>(1,609–1,672)</small></span></div><div class="bar-row"><span>OpenSSL</span><div class="bar-track"><div class="bar-fill" style="width:100.0%"></div></div><span class="bar-val">2,183 MB/s <small>(1,481–2,215)</small></span></div></div>
+
+<h2>Where the machine, versions and settings come from</h2>
+<div class="table-wrap"><table class="data">
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Machine</td><td>2 vCPU Linux virtual machine (kernel 6.18), a shared cloud sandbox; one thread used. Not a bare-metal or tuned benchmark host.</td></tr>
+<tr><td>Compiler</td><td>rustc 1.97.0, <code>--release</code>, thin LTO, <code>codegen-units = 1</code></td></tr>
+<tr><td>FerroTLS</td><td>0.1.0-alpha.1 with FerroCrypto 0.1.0-alpha.1 (pure Rust, no assembly)</td></tr>
+<tr><td>rustls</td><td>0.23.49, <code>ring</code> crypto provider (the default provider, aws-lc-rs, was not measured)</td></tr>
+<tr><td>OpenSSL</td><td>3.0.13 (30 Jan 2024) through the <code>openssl</code> crate. This is the distribution's version and is older than the OpenSSL 3.x releases that have faster paths.</td></tr>
+<tr><td>Settings the same for all three</td><td>TLS 1.3 only, X25519 only, one cipher suite per table, ECDSA P-256 server certificate, client verifies chain and host name, one ticket</td></tr>
+</table></div>
+
+<h2>What this report does not tell you</h2>
+<ul>
+<li><b>Variation.</b> The machine is a shared VM. Runs differ by a few percent and sometimes more (see the ranges). The tables are one session, not a long study.</li>
+<li><b>Other CPUs.</b> Only one x86-64 model was measured. AArch64, other x86-64 generations and machines without AES-NI or PCLMULQDQ were not.</li>
+<li><b>Real connections.</b> There are no sockets, no kernel cost, no concurrency across threads and no latency measurements. In-memory results overstate what a server can do per core.</li>
+<li><b>Other libraries.</b> BoringSSL, AWS-LC, rustls with aws-lc-rs, GnuTLS, wolfSSL, Go's crypto/tls and the post-quantum hybrid default of FerroTLS (X25519MLKEM768) were not part of this comparison. FerroTLS uses the hybrid by default; here it was set to X25519 so that all three do the same key exchange.</li>
+<li><b>Memory.</b> An earlier FerroTLS-only measurement (2026-11-22, same machine type) found about 11 KiB of heap per idle TLS 1.3 connection (client and server together), 6 KiB for TLS 1.2. The same measurement was not made for rustls or OpenSSL, so there is no comparison.</li>
+<li><b>Certificate types.</b> Only ECDSA P-256 was measured. RSA-2048 and Ed25519 certificates were not.</li>
+</ul>
+
+<h2>Why is FerroTLS slower?</h2>
+<p>Notes from the project's own benchmark file, not a proof: FerroTLS contains no assembly and no C, so every primitive is portable Rust with a small amount of SIMD, where rustls (with <code>ring</code>) and OpenSSL
+use hand-tuned assembly for AES-GCM, ChaCha20, P-256 and X25519. The AES-GCM path is the clearest case. It is about 9× behind, and the earlier history shows how much was recovered already: the first measurement was
+below 40 MB/s and today's is about 690 MB/s. The ChaCha20-Poly1305 gap is smaller (about 2.6× to 3.6×) because ChaCha20 is easier to make fast without assembly. The handshake gap comes from the P-256
+and X25519 arithmetic. None of this has been profiled against rustls and OpenSSL line by line.</p>
+
+<h2>Reproduce it</h2>
+<p>The comparison program is a small separate Rust project (<code>ferrotls-bench</code>, kept outside the FerroTLS package because it needs rustls and the OpenSSL crate, which FerroTLS never depends on).
+It prints a CSV. This page is generated from that CSV (<code>tools/results.csv</code>).</p>
+<pre><code>cd ferrotls-bench
+cargo run --release -- 7 1.5 256     # runs, seconds per run, MiB of bulk data</code></pre>
+<p>FerroTLS's own measurements (memory per connection, concurrency, resumption, TLS 1.2, record sizes) come from <code>cargo run --release --example perf</code> and <code>--example bench</code>; they are written up in
+<a href="https://github.com/FerroTLS/FerroTLS/blob/main/docs/BENCH.md">docs/BENCH.md</a>.</p>
+<div class="pagination-links"><a href="safe.html">← Safe</a><a href="flexible.html">Flexible →</a></div>
+
+</div></section>
+</main>
+<footer class="site-footer">
+  <div class="footer-links">
+    <a href="https://github.com/FerroTLS/FerroTLS">GitHub</a>
+    <a href="https://crates.io/crates/ferrotls">crates.io</a>
+    <a href="docs.html">Documentation</a>
+    <a href="status.html">Status</a>
+  </div>
+  <div class="footer-bottom">
+    <a class="footer-brand" href="index.html">FerroTLS</a>
+    <span>Part of FerroLibrary · The Neus Foundation</span>
+    <span>© 2026 FerroLibrary Foundation</span>
+  </div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

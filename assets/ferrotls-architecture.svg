@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">FerroTLS conceptual architecture</title>
+  <desc id="desc">Application integrations connect to the FerroTLS API, asynchronous adapter, and sans-IO protocol engine. The engine integrates with FerroCrypto. Transport and runtime I/O remain application responsibilities.</desc>
+
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" stroke="#263943" stroke-width="0.7"/>
+    </pattern>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0 0 8 4 0 8" fill="#72D6A0"/>
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="558" rx="12" fill="#101D26" stroke="#344650"/>
+  <rect x="2" y="2" width="956" height="556" rx="11" fill="url(#grid)" opacity=".48"/>
+
+  <text x="36" y="38" fill="#72D6A0" font-family="monospace" font-size="11" letter-spacing="2">FERROTLS / SYSTEM ARCHITECTURE</text>
+  <text x="924" y="38" text-anchor="end" fill="#82959E" font-family="monospace" font-size="10">CONCEPTUAL VIEW</text>
+
+  <rect x="250" y="70" width="460" height="66" rx="7" fill="#1A2B35" stroke="#52636C"/>
+  <text x="480" y="98" text-anchor="middle" fill="#F1F5F4" font-family="Arial,sans-serif" font-size="17" font-weight="700">APPLICATION INTEGRATION</text>
+  <text x="480" y="119" text-anchor="middle" fill="#A7B7BE" font-family="monospace" font-size="10">Application code / protocol consumers</text>
+
+  <path d="M480 136V166H245V190M480 166V190M480 166H715V190" stroke="#72D6A0" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="90" y="194" width="310" height="76" rx="6" fill="#1B3038" stroke="#4C7967"/>
+  <text x="245" y="224" text-anchor="middle" fill="#F1F5F4" font-family="Arial,sans-serif" font-size="16" font-weight="700">High-level API</text>
+  <text x="245" y="247" text-anchor="middle" fill="#A7C7B7" font-family="monospace" font-size="11">ferrotls::api</text>
+
+  <rect x="560" y="194" width="310" height="76" rx="6" fill="#1B3038" stroke="#4C7967"/>
+  <text x="715" y="224" text-anchor="middle" fill="#F1F5F4" font-family="Arial,sans-serif" font-size="16" font-weight="700">Async Adapter</text>
+  <text x="715" y="247" text-anchor="middle" fill="#A7C7B7" font-family="monospace" font-size="11">ferrotls::aio</text>
+
+  <path d="M245 270V310H480V337M715 270V310H480" stroke="#72D6A0" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <rect x="185" y="341" width="590" height="82" rx="7" fill="#183B31" stroke="#72D6A0" stroke-width="1.5"/>
+  <text x="480" y="373" text-anchor="middle" fill="#FFFFFF" font-family="Arial,sans-serif" font-size="19" font-weight="700">FerroTLS Sans-IO Protocol Engine</text>
+  <text x="480" y="398" text-anchor="middle" fill="#A8D9C0" font-family="monospace" font-size="11">ferrotls::tls::engine</text>
+
+  <path d="M480 423V456" stroke="#72D6A0" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <rect x="300" y="461" width="360" height="58" rx="6" fill="#202D36" stroke="#657680"/>
+  <text x="480" y="485" text-anchor="middle" fill="#F1F5F4" font-family="Arial,sans-serif" font-size="15" font-weight="700">FerroCrypto</text>
+  <text x="480" y="503" text-anchor="middle" fill="#A7B7BE" font-family="monospace" font-size="10">Cryptographic dependency</text>
+
+  <text x="36" y="541" fill="#82959E" font-family="monospace" font-size="10">TRANSPORT AND RUNTIME I/O: APPLICATION INTEGRATION RESPONSIBILITY</text>
+</svg>

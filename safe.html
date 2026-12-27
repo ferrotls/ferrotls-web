@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FerroTLS security design, checks performed and the limits of that evidence.">
+  <meta name="theme-color" content="#354d78">
+  <title>Safe — FerroTLS</title>
+  <link rel="icon" href="assets/ferrotls-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Main">
+  <div class="nav-inner">
+    <a class="nav-brand" href="index.html"><img src="assets/ferrotls-mark.svg" alt=""><span>Ferro<span class="brand-accent" style="color:#1f8f5f">TLS</span></span></a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <ul class="nav-links" id="nav-links"><li><a href="safe.html" aria-current="page">Safe</a></li><li><a href="fast.html">Fast</a></li><li><a href="flexible.html">Flexible</a></li><li><a href="docs.html">Docs</a></li><li><a href="status.html">Status</a></li><li><a class="nav-cta" href="https://github.com/FerroTLS/FerroTLS">GitHub</a></li></ul>
+  </div>
+</nav>
+<header class="page-hero"><div class="page-hero-inner">
+  <span class="section-label">SAFE</span>
+  <h1>Safe by default, honest about limits.</h1>
+  <p>What FerroTLS does to protect you, how each claim was checked, and what is still unproven. Alpha.1 has no independent audit.</p>
+</div></header>
+<main id="main">
+<section class="prose"><div class="prose-inner">
+
+<h2>Design rules</h2>
+<ul>
+<li><b>No insecure fallback.</b> If a feature cannot be negotiated safely, the handshake fails. Nothing quietly drops to a weaker mode.</li>
+<li><b>Certificate verification is never silently off.</b> The Rust API, the C ABI and every binding have no switch to skip verification; the example client says so in its first lines. You can pin a key or trust your own authority, but you cannot turn the check off.</li>
+<li><b>Risky features are opt-in.</b> 0-RTT early data, AES-CCM suites, finite-field Diffie-Hellman groups, certificate compression, delegated credentials and key logging are off until you enable them.</li>
+<li><b>Declined on purpose:</b> SSL and TLS 1.0 / 1.1, static-RSA key exchange, CBC suites, renegotiation, delivering early data before the client has finished the handshake, and resuming a session together with client certificates.</li>
+</ul>
+
+<h2>Memory safety and dependencies</h2>
+<p>FerroTLS is Rust and its only dependency is the author's own FerroCrypto, which in turn has none. In the FerroTLS engine itself the only <code>unsafe</code> is one volatile write that wipes DTLS-SRTP key material, the C ABI layer (<code>src/ffi.rs</code>) that has to touch raw pointers, and the Windows/macOS root-store calls. FerroCrypto uses a handful of <code>unsafe</code> blocks for operating-system randomness and for volatile reads and writes that stop the compiler from removing a wipe or a constant-time result.
+Secrets live in types that are wiped when dropped.</p>
+
+<h2>Certificates</h2>
+<ul>
+<li>Chain building and verification, validity dates, key usage, host name and IP matching on the subject alternative name (the common name is never used).</li>
+<li>Name constraints of a trust anchor are enforced for DNS and IP names, so a local authority can be limited to the names it may vouch for.</li>
+<li>CRLs and stapled OCSP responses; pinned-key mode; mutual TLS.</li>
+<li>Algorithms: Ed25519, ECDSA P-256 / P-384, RSA-PSS and PKCS#1 verification.</li>
+</ul>
+
+<h2>Post-quantum key exchange</h2>
+<p>The default key exchange offers <b>X25519MLKEM768</b> first, a hybrid of X25519 and ML-KEM-768, so recorded traffic is protected against a future quantum computer as long as one of the two holds. ML-KEM was checked against 80 NIST ACVP test vectors and against OpenSSL 4 and Go.</p>
+
+<h2>Checking for timing leaks</h2>
+<p>Secret-dependent branches and table lookups are the classic way to lose a key. FerroTLS and FerroCrypto check their own code two ways:</p>
+<ul>
+<li><b>Valgrind (the ctgrind method)</b>: secrets are marked uninitialised and Valgrind reports every branch or memory address that depends on them, in the compiled code of that build. All 23 FerroTLS targets were clean in the last run; a deliberately leaky control is detected, so the check can fail.</li>
+<li><b>Statistical timing tests</b> (dudect-style, Welch t-test) with a leaky positive control.</li>
+</ul>
+<p>These checks found and fixed real problems (the compiler had turned a mask into a jump in Ed25519 reduction and in the P-256/P-384 table select). They are evidence for the machine and compiler used, <b>not a proof</b>.</p>
+
+<h2>Fuzzing and hostile peers</h2>
+<ul>
+<li>Mutation fuzzers for every parser, hostile-peer tests, and a coverage-guided fuzzer with 19 targets (certificates, CRL, OCSP, ClientHello, ECH, HPKE, DTLS datagrams, inflate, ML-KEM ...).</li>
+<li>FerroCrypto's 24 libFuzzer targets and FerroSSH's 8 were also run. The run found one real bug in the sibling FerroSSH library (a glob matcher with exponential time), now fixed.</li>
+<li><b>Limit:</b> the campaigns were minutes per target (90 seconds to 3 minutes), not hours or days.</li>
+</ul>
+
+<h2>Interoperability and conformance</h2>
+<div class="table-wrap"><table class="data">
+<tr><th>Peer or suite</th><th>What was run</th></tr>
+<tr><td>OpenSSL</td><td>Both roles, TLS 1.3 and 1.2, resumption, 0-RTT, mutual TLS, KeyUpdate, post-handshake auth, STARTTLS, DTLS: 100+ scripted checks, all pass</td></tr>
+<tr><td>curl, Go, NSS</td><td>Handshakes in both directions; Go ECH and QUIC-connection interop; NSS certificate compression</td></tr>
+<tr><td>BoGo (BoringSSL's runner)</td><td>555 pass, 79 known and triaged failures, 5,102 tests for features FerroTLS does not implement</td></tr>
+<tr><td>aioquic</td><td>QUIC TLS hook over real UDP packets, versions 1 and 2</td></tr>
+</table></div>
+
+<h2>What has NOT been done</h2>
+<div class="callout warn"><strong>Read this before you rely on FerroTLS</strong>
+<ul>
+<li>No independent security audit or review. Everything above is the author's own evidence.</li>
+<li>No formal verification, and no production deployment experience.</li>
+<li>Only Linux x86-64 has been built and tested. The Windows and macOS root-store code and the CI workflows were never run.</li>
+<li>Delegated credentials, ECH and certificate compression have been checked mostly against the project's own tests; foreign peers exist only for some of them.</li>
+<li>Fuzzing was short. Timing checks cover one CPU.</li>
+</ul></div>
+
+<h2>Reporting a vulnerability</h2>
+<p>Please report suspected vulnerabilities privately through GitHub's private vulnerability reporting for the repository (see <a href="https://github.com/FerroTLS/FerroTLS/blob/main/SECURITY.md">SECURITY.md</a>), not in a public issue.</p>
+<div class="pagination-links"><span></span><a href="fast.html">Fast →</a></div>
+
+</div></section>
+</main>
+<footer class="site-footer">
+  <div class="footer-links">
+    <a href="https://github.com/FerroTLS/FerroTLS">GitHub</a>
+    <a href="https://crates.io/crates/ferrotls">crates.io</a>
+    <a href="docs.html">Documentation</a>
+    <a href="status.html">Status</a>
+  </div>
+  <div class="footer-bottom">
+    <a class="footer-brand" href="index.html">FerroTLS</a>
+    <span>Part of FerroLibrary · The Neus Foundation</span>
+    <span>© 2026 FerroLibrary Foundation</span>
+  </div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

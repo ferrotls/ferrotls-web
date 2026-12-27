@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FerroTLS documentation: install, concepts and examples for Rust, C, Python, Go and Node.js.">
+  <meta name="theme-color" content="#354d78">
+  <title>Documentation — FerroTLS</title>
+  <link rel="icon" href="assets/ferrotls-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Main">
+  <div class="nav-inner">
+    <a class="nav-brand" href="index.html"><img src="assets/ferrotls-mark.svg" alt=""><span>Ferro<span class="brand-accent" style="color:#1f8f5f">TLS</span></span></a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <ul class="nav-links" id="nav-links"><li><a href="safe.html">Safe</a></li><li><a href="fast.html">Fast</a></li><li><a href="flexible.html">Flexible</a></li><li><a href="docs.html" aria-current="page">Docs</a></li><li><a href="status.html">Status</a></li><li><a class="nav-cta" href="https://github.com/FerroTLS/FerroTLS">GitHub</a></li></ul>
+  </div>
+</nav>
+<header class="page-hero"><div class="page-hero-inner">
+  <span class="section-label">DOCUMENTATION</span>
+  <h1>Documentation.</h1>
+  <p>Install, the ideas behind the API, and working examples for Rust, C, Python, Go and Node.js.</p>
+</div></header>
+<main id="main">
+
+<div class="docs-layout">
+<nav class="toc" aria-label="On this page"><strong>ON THIS PAGE</strong><a href="#install">Get it</a><a href="#concepts">Concepts</a><a href="#rust">Rust</a><a href="#c">C and C++</a><a href="#python">Python</a><a href="#go">Go</a><a href="#node">Node.js</a><a href="#recipes">Recipes</a><a href="#errors">Errors</a><a href="#threads">Threads</a><a href="#reference">Reference</a></nav>
+<div class="docs-body">
+<section class="prose"><div class="prose-inner">
+
+<div class="callout warn"><strong>Alpha.1</strong><p>FerroTLS 0.1.0-alpha.1 is experimental and has no independent audit. The snippets on this page are taken from code that runs in the project's tests, except where a line says otherwise.</p></div>
+
+<h2 id="install">Get it</h2>
+<p>Alpha.1 is distributed as source (the <code>.crate</code> files and the repository). Build the library once and use either the Rust crate or the shared library with the C ABI.</p>
+<pre><code>git clone https://github.com/FerroTLS/FerroTLS
+cd FerroTLS
+cargo build --release          # target/release/libferrotls.so (and the static library)
+cargo test --release           # 768 tests</code></pre>
+<p>In a Rust project, depend on it by path or, once it is published on crates.io, by exact version: <code>ferrotls = "=0.1.0-alpha.1"</code>. The language bindings load the shared library: set <code>FERROTLS_LIB</code> to its path, or leave it in <code>target/release</code>.</p>
+
+<h2 id="concepts">Concepts</h2>
+<ul>
+<li><b>Sans-IO.</b> The core never touches a socket. A <b>session</b> takes bytes you received (<code>feed</code>), does its work (<code>advance</code>), hands you bytes to send (<code>take_output</code>), and gives you decrypted data (<code>read</code>). That is why one engine serves TCP, UDP, QUIC and tests.</li>
+<li><b>Config and session.</b> A <b>config</b> (trust roots, certificate, ALPN, tickets ...) is built once and shared. A <b>session</b> is one connection made from a config.</li>
+<li><b>Trust.</b> Clients need trust roots: <code>Roots</code> from your own PEM, or the system bundle on Linux. There is no switch to skip verification.</li>
+<li><b>Name.</b> The client passes the server name it expects; the certificate is checked against it, and it is sent as SNI.</li>
+<li><b>Convenience layers.</b> On top of the sans-IO calls every maintained binding now has a socket-style layer so you rarely write the loop yourself: Rust <code>SecureStream</code>, Python <code>ferrotls.ClientContext</code>, Go <code>ferrotls.Dial</code>, Node.js <code>net.connect</code>.</li>
+</ul>
+
+<h2 id="rust">Rust</h2>
+<h3>Blocking client</h3>
+<pre><code>use ferrotls::api::{ClientConfig, ClientSession, PeerName, SecureStream, TrustRoots};
+use std::{io::{Read, Write}, net::TcpStream, sync::Arc};
+
+let roots = TrustRoots::from_system()?;                       // Linux bundle files
+let cfg = Arc::new(ClientConfig::new(&amp;roots)?.with_alpn(&amp;[b&quot;http/1.1&quot;])?);
+let name = PeerName::try_from(&quot;example.org&quot;)?;
+let tcp = TcpStream::connect((&quot;example.org&quot;, 443))?;
+let mut tls = SecureStream::new(ClientSession::new(cfg, name)?, tcp);
+write!(tls, &quot;GET / HTTP/1.1\r\nHost: example.org\r\nConnection: close\r\n\r\n&quot;)?;
+let mut body = Vec::new();
+tls.read_to_end(&amp;mut body)?;</code></pre>
+<h3>Blocking server</h3>
+<pre><code>use ferrotls::api::{pem_load, ServerConfig, ServerSession};
+let cfg = Arc::new(ServerConfig::new(pem_load::certs(&amp;cert_pem)?, pem_load::private_key(&amp;key_pem)?.unwrap())?);
+let (tcp, _) = listener.accept()?;
+let mut tls = ServerSession::accept(cfg, tcp)?;               // runs the whole handshake, returns Read + Write</code></pre>
+<p>Async code uses <code>ferrotls::aio</code> (poll-based, no runtime dependency). Complete programs: <code>examples/tls_client.rs</code>, <code>examples/sni_server.rs</code>.</p>
+
+<h2 id="c">C and C++</h2>
+<p>The C ABI is sans-IO and returns a status code from every call (negative = error, <code>ferrotls_last_error_message</code> has the text). This compiles against <code>include/ferrotls.h</code>:</p>
+<pre><code>/* Sans-IO client: you own the socket; FerroTLS only turns bytes into bytes. */
+int run(int fd, const char *ca_pem, const char *host) {
+    ferrotls_roots_t *roots; ferrotls_client_config_t *cfg; ferrotls_session_t *s;
+    size_t added, skipped;
+    if (ferrotls_roots_new(&amp;roots) &lt; 0) return -1;
+    if (ferrotls_roots_add_pem(roots, (const uint8_t *)ca_pem, strlen(ca_pem), &amp;added, &amp;skipped) &lt; 0) return -1;
+    if (ferrotls_client_config_new(roots, &amp;cfg) &lt; 0) return -1;
+    if (ferrotls_client_session_new(cfg, host, &amp;s) &lt; 0) return -1;
+
+    uint8_t buf[17000];
+    while (1) {
+        if (ferrotls_session_advance(s) &lt; 0) { /* the alert to send is still in the output */ }
+        size_t n = ferrotls_session_output_len(s);
+        if (n) { uint8_t out[n]; size_t w; ferrotls_session_take_output(s, out, n, &amp;w); if (write(fd, out, w) &lt; 0) return -1; }
+        if (!ferrotls_session_is_handshaking(s)) break;
+        ssize_t r = read(fd, buf, sizeof buf);
+        if (r &lt;= 0) return -1;
+        ferrotls_session_feed(s, buf, (size_t)r);
+    }
+    ferrotls_session_write(s, (const uint8_t *)&quot;hello&quot;, 5);
+    /* ...take_output, write to fd; feed what you read, advance, then ferrotls_session_read(...) */
+    ferrotls_session_free(s); ferrotls_client_config_free(cfg); ferrotls_roots_free(roots);
+    return 0;
+}</code></pre>
+<p>C++ users can include the header-only <code>include/ferrotls.hpp</code>, which wraps the same functions in RAII classes (<code>ServerConfig</code>, <code>Session</code>, <code>CertificateAuthority</code> ...).</p>
+
+<h2 id="python">Python</h2>
+<pre><code>import ferrotls
+
+ctx = ferrotls.ClientContext(ca_file=&quot;ca.pem&quot;, alpn=(&quot;http/1.1&quot;,))   # no ca_*: system roots
+with ctx.connect(&quot;example.org&quot;, 443, timeout=10) as s:
+    s.sendall(b&quot;GET / HTTP/1.1\r\nHost: example.org\r\nConnection: close\r\n\r\n&quot;)
+    print(s.version(), s.selected_alpn_protocol(), s.recv(4096)[:60])
+
+# one call:
+r = ferrotls.get(&quot;https://example.org/&quot;, context=ctx)
+print(r.status, len(r.body))</code></pre>
+<p>A server, an asyncio client and a threaded HTTPS server (all from <code>bindings/python/tests/test_net.py</code>):</p>
+<pre><code>ca = ferrotls.CertificateAuthority(&quot;dev CA&quot;, 30)
+cert, key = ca.issue_leaf([&quot;localhost&quot;])
+sctx = ferrotls.ServerContext(cert, key, alpn=(&quot;http/1.1&quot;,), session_tickets=True)
+
+with sctx.listen(&quot;127.0.0.1&quot;, 8443) as lst:            # handshake happens on first read/write
+    lst.start(lambda conn, addr: conn.sendall(b&quot;hi &quot; + conn.recv(100)))
+
+# asyncio
+srv = await ferrotls.start_server(handler, sctx)         # async handler(stream)
+s = await ferrotls.open_connection(&quot;localhost&quot;, port, ferrotls.ClientContext(ca_pem=ca.cert_pem()))
+await s.sendall(b&quot;abc\n&quot;); print(await s.readline())
+
+# http.server over FerroTLS
+httpd = ferrotls.HTTPSServer((&quot;127.0.0.1&quot;, 8443), MyHandler, sctx); httpd.serve_forever()</code></pre>
+<p><code>TLSSocket</code> has <code>recv, send, sendall, makefile, settimeout, close, version(), selected_alpn_protocol(), session_reused, server_name</code>. A connection cut without close_notify raises an error; it is never reported as a clean end of stream.</p>
+
+<h2 id="go">Go</h2>
+<pre><code>roots, _ := ferrotls.NewRoots()
+roots.AddPEM(caPEM)                                  // or ferrotls.SystemRoots()
+cfg, _ := ferrotls.NewClientConfig(roots)
+
+conn, err := ferrotls.Dial(&quot;tcp&quot;, &quot;example.org:443&quot;, cfg)      // a net.Conn
+client := ferrotls.NewHTTPClient(cfg)                           // *http.Client, HTTP/1.1
+resp, err := client.Get(&quot;https://example.org/&quot;)
+
+// server
+sc, _ := ferrotls.NewServerConfig(certPEM, keyPEM)
+l, _ := ferrotls.Listen(&quot;tcp&quot;, &quot;127.0.0.1:8443&quot;, sc)           // a net.Listener
+http.Serve(l, handler)</code></pre>
+<p><code>NetConn</code> implements <code>net.Conn</code> (deadlines included), allows one reader and one writer goroutine at once, and is race-detector clean in the binding's tests. <code>Dial</code> uses the host in the address as the name to verify; use <code>Dialer{ServerName: ...}</code> to override.</p>
+
+<h2 id="node">Node.js</h2>
+<pre><code>const tls = require(&quot;./net&quot;);            // bindings/node/net.js; the sans-IO layer is ./ferrotls
+
+const s = await tls.connectAsync({ host: &quot;example.org&quot;, port: 443, ca: pem, alpn: [&quot;http/1.1&quot;] });
+s.end(&quot;GET / HTTP/1.0\r\n\r\n&quot;); s.on(&quot;data&quot;, (d) =&gt; process.stdout.write(d));
+
+const r = await tls.get(&quot;https://example.org/&quot;, { ca: pem });  // { status, headers, body }
+
+const srv = tls.createServer({ cert, key, alpn: [&quot;http/1.1&quot;] }, (sock) =&gt; sock.pipe(sock));
+const web = tls.createHttpsServer({ cert, key }, (req, res) =&gt; res.end(&quot;hello&quot;));</code></pre>
+<p><code>TLSSocket</code> is a <code>stream.Duplex</code>: pipe, backpressure and <code>http.Agent</code> work. <code>sniCallback(name, alpn)</code> picks a certificate per name; <code>sessionTickets: true</code> enables resumption.</p>
+
+<h2 id="recipes">Recipes</h2>
+<h3>A local certificate authority, and a certificate per name</h3>
+<p>Create an authority (optionally limited to the names it may vouch for), issue short-lived server certificates, and choose one per connection from the SNI name. Walk-through with an OpenSSL check: <a href="https://github.com/FerroTLS/FerroTLS/blob/main/docs/SNI-SERVER.md">docs/SNI-SERVER.md</a>. The leaves are server-authentication certificates; they are not usable as client certificates.</p>
+<h3>Mutual TLS</h3>
+<p>Server: give the config the roots that sign client certificates (<code>set_client_auth</code>, <code>SetClientAuth</code>, <code>client_ca_pem=</code>). Client: give it a certificate and key (<code>set_identity</code>, <code>client_cert=</code>). Without a valid certificate the connection ends in an error.</p>
+<h3>Resumption and tickets</h3>
+<p>Enable tickets on the server config and reuse one client config or context for many connections; the second connection reports <code>resumed</code> / <code>session_reused</code>.</p>
+<h3>Pinning</h3>
+<p>Trust exactly one certificate or authority by building the <code>Roots</code> from only that PEM.</p>
+
+<h2 id="errors">Errors</h2>
+<p>Statuses (Python and Go raise them as <code>Error</code> with <code>status</code> and <code>message</code>): <code>ARGUMENT</code>, <code>STATE</code>, <code>CONFIG</code>, <code>CERTIFICATE</code> (verification failed: wrong name, unknown authority, expired ...), <code>PEER_MISBEHAVED</code>, <code>PEER_INCOMPATIBLE</code>, <code>ALERT_RECEIVED</code>, <code>IO</code>, <code>BUFFER_TOO_SMALL</code>, <code>ECH_REJECTED</code>, <code>PANIC</code> (a Rust panic was contained at the C boundary), <code>TIMEOUT</code>, <code>TOO_LARGE</code>. After an error the alert to send is still available from the session's output.</p>
+
+<h2 id="threads">Threads</h2>
+<p>A config can be shared by many sessions. A session belongs to one thread at a time, except Go's <code>NetConn</code>, which is built for one reader and one writer. The Python and Node.js layers follow the same rule as their sockets.</p>
+
+<h2 id="reference">Reference</h2>
+<ul>
+<li>Rust API reference: build it with <code>scripts/rustdoc.sh</code> (front page written for people who do not know Rust).</li>
+<li><a href="https://github.com/FerroTLS/FerroTLS/blob/main/docs/api.md">docs/api.md</a>, <a href="https://github.com/FerroTLS/FerroTLS/blob/main/docs/bindings.md">docs/bindings.md</a>, <a href="https://github.com/FerroTLS/FerroTLS/blob/main/docs/architecture.md">docs/architecture.md</a>, <a href="https://github.com/FerroTLS/FerroTLS/blob/main/docs/certificates.md">docs/certificates.md</a>, <a href="https://github.com/FerroTLS/FerroTLS/blob/main/docs/SNI-SERVER.md">docs/SNI-SERVER.md</a>.</li>
+<li>C header: <code>include/ferrotls.h</code> (134 functions, ABI version 1).</li>
+</ul>
+<div class="pagination-links"><a href="flexible.html">← Flexible</a><a href="status.html">Status →</a></div>
+</div></section>
+</div>
+</div>
+
+</main>
+<footer class="site-footer">
+  <div class="footer-links">
+    <a href="https://github.com/FerroTLS/FerroTLS">GitHub</a>
+    <a href="https://crates.io/crates/ferrotls">crates.io</a>
+    <a href="docs.html">Documentation</a>
+    <a href="status.html">Status</a>
+  </div>
+  <div class="footer-bottom">
+    <a class="footer-brand" href="index.html">FerroTLS</a>
+    <span>Part of FerroLibrary · The Neus Foundation</span>
+    <span>© 2026 FerroLibrary Foundation</span>
+  </div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

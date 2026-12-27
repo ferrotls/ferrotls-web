@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FerroTLS architecture, protocols, certificates and language bindings.">
+  <meta name="theme-color" content="#354d78">
+  <title>Flexible — FerroTLS</title>
+  <link rel="icon" href="assets/ferrotls-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Main">
+  <div class="nav-inner">
+    <a class="nav-brand" href="index.html"><img src="assets/ferrotls-mark.svg" alt=""><span>Ferro<span class="brand-accent" style="color:#1f8f5f">TLS</span></span></a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <ul class="nav-links" id="nav-links"><li><a href="safe.html">Safe</a></li><li><a href="fast.html">Fast</a></li><li><a href="flexible.html" aria-current="page">Flexible</a></li><li><a href="docs.html">Docs</a></li><li><a href="status.html">Status</a></li><li><a class="nav-cta" href="https://github.com/FerroTLS/FerroTLS">GitHub</a></li></ul>
+  </div>
+</nav>
+<header class="page-hero"><div class="page-hero-inner">
+  <span class="section-label">FLEXIBLE</span>
+  <h1>Flexible where you need it.</h1>
+  <p>A sans-IO engine, a blocking and an async API, a C ABI, and bindings for the languages you already use.</p>
+</div></header>
+<main id="main">
+<section class="prose"><div class="prose-inner">
+
+<h2>One engine, three ways in</h2>
+<ul>
+<li><b><code>ferrotls::api</code></b>: blocking streams over any <code>Read + Write</code> and sans-IO calls for code that owns its own sockets.</li>
+<li><b><code>ferrotls::aio</code></b>: a poll-based async adapter that does not depend on any runtime.</li>
+<li><b><code>ferrotls::tls::engine</code></b>: the sans-IO protocol engine underneath: you feed bytes in and take bytes out, so FerroTLS works with sockets, pipes, files, in-memory buffers, QUIC or DTLS datagrams.</li>
+</ul>
+
+<h2>Protocols</h2>
+<div class="table-wrap"><table class="data">
+<tr><th>Protocol</th><th>Notes</th></tr>
+<tr><td>TLS 1.3</td><td>Primary protocol. Tickets, PSK, KeyUpdate, exporters, mutual TLS, opt-in 0-RTT, ECH (RFC 9849), delegated credentials (RFC 9345), certificate compression (zlib).</td></tr>
+<tr><td>TLS 1.2</td><td>A small AEAD-only subset with extended master secret required by default and no renegotiation.</td></tr>
+<tr><td>DTLS 1.2 and 1.3</td><td>Sans-IO, connection IDs, cookies, DTLS-SRTP keys.</td></tr>
+<tr><td>QUIC</td><td>The TLS hook (handshake bytes per level, secrets, transport parameters, QUIC v1 and v2 keys). A QUIC transport is not included.</td></tr>
+</table></div>
+
+<h2>Bring your own certificates, or make them</h2>
+<ul>
+<li>Pick a certificate per connection from the name the client asked for (SNI callback), with the ALPN list available to the callback. This is the building block for gateways and for inspection proxies you operate yourself.</li>
+<li>Create a local certificate authority (ECDSA P-256, optional name constraints) and issue short-lived server certificates from it with <code>ferrocrypto::encoding::x509_build</code> or the C ABI.</li>
+<li>Trust the system store on Linux, your own bundle, or a pinned key.</li>
+</ul>
+
+<h2>Languages</h2>
+<p>FerroTLS has a C ABI (<code>include/ferrotls.h</code>, 134 functions, ABI version 1) and a header-only C++ wrapper. Bindings sit on top of it.</p>
+<div class="lang-grid">
+<div class="lang"><strong>Rust</strong><span class="tag ok">native</span></div>
+<div class="lang"><strong>C / C++</strong><span class="tag ok">tested</span></div>
+<div class="lang"><strong>Python</strong><span class="tag ok">tested</span></div>
+<div class="lang"><strong>Go</strong><span class="tag ok">tested</span></div>
+<div class="lang"><strong>Node.js</strong><span class="tag ok">tested</span></div>
+<div class="lang"><strong>Java (JDK 21)</strong><span class="tag ok">tested</span></div>
+<div class="lang"><strong>Ruby</strong><span class="tag ok">tested</span></div>
+<div class="lang"><strong>PHP</strong><span class="tag ok">tested</span></div>
+<div class="lang"><strong>Kotlin, Swift, C#</strong><span class="tag part">written, not run</span></div>
+<div class="lang"><strong>Zig, Julia, Dart</strong><span class="tag part">written, not run</span></div>
+<div class="lang"><strong>Lua, Fortran</strong><span class="tag part">written, not run</span></div>
+</div>
+<p>“Tested” means the binding's test suite ran on Linux x86-64 against the real library; Windows and macOS were not tried. The newer certificate-authority, certificate-callback and delegated-credential functions
+are wrapped in Python, Go, Ruby, PHP, Java, C++ and Node.js; the written-but-not-run bindings do not have them yet. See <a href="status.html">Status</a> for the full table.</p>
+
+<h2>Small footprint</h2>
+<p>No third-party crates, no C compiler needed to build the Rust library, no OpenSSL to install. About 11 KiB of heap per idle TLS 1.3 connection (earlier measurement, both ends together; see the <a href="fast.html">performance report</a> for what was and was not compared).</p>
+<div class="pagination-links"><a href="fast.html">← Fast</a><a href="docs.html">Docs →</a></div>
+
+</div></section>
+</main>
+<footer class="site-footer">
+  <div class="footer-links">
+    <a href="https://github.com/FerroTLS/FerroTLS">GitHub</a>
+    <a href="https://crates.io/crates/ferrotls">crates.io</a>
+    <a href="docs.html">Documentation</a>
+    <a href="status.html">Status</a>
+  </div>
+  <div class="footer-bottom">
+    <a class="footer-brand" href="index.html">FerroTLS</a>
+    <span>Part of FerroLibrary · The Neus Foundation</span>
+    <span>© 2026 FerroLibrary Foundation</span>
+  </div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

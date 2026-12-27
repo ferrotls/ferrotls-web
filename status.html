@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FerroTLS 0.1.0-alpha.1 release status, tested platforms and known limits.">
+  <meta name="theme-color" content="#354d78">
+  <title>Status — FerroTLS</title>
+  <link rel="icon" href="assets/ferrotls-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="site-nav" aria-label="Main">
+  <div class="nav-inner">
+    <a class="nav-brand" href="index.html"><img src="assets/ferrotls-mark.svg" alt=""><span>Ferro<span class="brand-accent" style="color:#1f8f5f">TLS</span></span></a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <ul class="nav-links" id="nav-links"><li><a href="safe.html">Safe</a></li><li><a href="fast.html">Fast</a></li><li><a href="flexible.html">Flexible</a></li><li><a href="docs.html">Docs</a></li><li><a href="status.html" aria-current="page">Status</a></li><li><a class="nav-cta" href="https://github.com/FerroTLS/FerroTLS">GitHub</a></li></ul>
+  </div>
+</nav>
+<header class="page-hero"><div class="page-hero-inner">
+  <span class="section-label">STATUS</span>
+  <h1>Release status.</h1>
+  <p>What alpha.1 is, what it was tested on, and what is still open.</p>
+</div></header>
+<main id="main">
+<section class="prose"><div class="prose-inner">
+
+<div class="callout warn"><strong>Version 0.1.0-alpha.1 · experimental</strong>
+<p>Nothing in FerroTLS is security-reviewed, security-audited or production-ready. Use it to try, test and give feedback.</p></div>
+
+<h2>Evidence labels</h2>
+<p>The project uses eight labels and does not treat them as interchangeable: Planned, Implemented, Build-verified, Test-verified, Interoperability-verified, Security-reviewed, Security-audited, Production-ready. Only the first five are used for FerroTLS today.</p>
+
+<h2>Verified on</h2>
+<ul>
+<li>Linux x86-64 only. Windows, macOS and AArch64 were not built or run.</li>
+<li>Rust 1.97 stable. The declared minimum Rust version (1.85) has not been tested.</li>
+<li>FerroTLS test suite: 768 tests pass, 0 fail, 14 slow timing tests ignored by default.</li>
+</ul>
+
+<h2>Language bindings</h2>
+<div class="table-wrap"><table class="data">
+<tr><th>Language</th><th>Status</th><th>How it is tested</th></tr>
+<tr><td>C, C++</td><td><span class="tag ok">tested</span></td><td>C tests with Valgrind; C++ wrapper built with <code>-Wall -Wextra -Werror</code></td></tr>
+<tr><td>Python</td><td><span class="tag ok">tested</span></td><td>ctypes over the C ABI; test suite</td></tr>
+<tr><td>Go</td><td><span class="tag ok">tested</span></td><td>cgo; test suite</td></tr>
+<tr><td>Node.js</td><td><span class="tag ok">tested</span></td><td>koffi 2.x, Node 22</td></tr>
+<tr><td>Java</td><td><span class="tag ok">tested</span></td><td>JDK 21 foreign-function API (preview)</td></tr>
+<tr><td>Ruby, PHP</td><td><span class="tag ok">tested</span></td><td>Fiddle / FFI</td></tr>
+<tr><td>Kotlin, Swift, C#, Zig, Julia, Dart, Lua, Fortran</td><td><span class="tag part">written, not run</span></td><td>No toolchain in the test environment</td></tr>
+</table></div>
+
+<h2>Known limits at alpha.1</h2>
+<ul>
+<li>Constraints on <em>presented</em> intermediate certificates are rejected, not processed. Email, URI and directory-name constraints are ignored.</li>
+<li>No QUIC transport (only the TLS hook), no brotli or zstd certificate compression, no DNSSEC for the HTTPS-record lookup.</li>
+<li>BoGo: 555 pass, 79 known failures. A list is in <code>docs/BOGO.md</code>.</li>
+<li>Performance is behind rustls and OpenSSL in most rows of the <a href="fast.html">performance report</a>.</li>
+</ul>
+
+<h2>Where to read more</h2>
+<ul>
+<li><a href="https://github.com/FerroTLS/FerroTLS/blob/main/docs/STATUS.md">docs/STATUS.md</a>: every feature with its evidence.</li>
+<li><a href="https://github.com/FerroTLS/FerroTLS/blob/main/docs/OPEN-ITEMS.md">docs/OPEN-ITEMS.md</a>: what is unfinished.</li>
+<li><a href="https://github.com/FerroTLS/FerroTLS/blob/main/CHANGELOG.md">CHANGELOG.md</a>: release history.</li>
+</ul>
+<div class="pagination-links"><a href="docs.html">← Docs</a><span></span></div>
+
+</div></section>
+</main>
+<footer class="site-footer">
+  <div class="footer-links">
+    <a href="https://github.com/FerroTLS/FerroTLS">GitHub</a>
+    <a href="https://crates.io/crates/ferrotls">crates.io</a>
+    <a href="docs.html">Documentation</a>
+    <a href="status.html">Status</a>
+  </div>
+  <div class="footer-bottom">
+    <a class="footer-brand" href="index.html">FerroTLS</a>
+    <span>Part of FerroLibrary · The Neus Foundation</span>
+    <span>© 2026 FerroLibrary Foundation</span>
+  </div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
